@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+  <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -34,6 +34,9 @@
         .compassion-note { background: #fffbeb; border: 1px dashed var(--warning); color: #92400e; padding: 8px; border-radius: 10px; font-size: 11px; margin-top: 10px; font-weight: bold; }
         .schedule-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; margin-bottom: 10px; border-right: 4px solid var(--accent); }
         .schedule-day { background: var(--primary); color: white; padding: 6px 12px; border-radius: 8px; font-weight: bold; display: inline-block; margin-bottom: 8px; font-size: 13px; }
+        .frozen-grade-row { background: #f8fafc; opacity: 0.92; }
+        .frozen-grade-input { background: #e2e8f0 !important; border-color: #94a3b8 !important; color: #334155 !important; cursor: pointer; }
+        .frozen-quick-btn { opacity: 0.75; cursor: pointer; }
         @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
     </style>
 </head>
@@ -189,8 +192,8 @@
             <select id="w-class" onchange="updateFilters('class')" style="display:none"></select>
             <select id="w-sub" onchange="updateFilters('sub')" style="display:none"></select>
             <div id="grade-extra" style="display:none">
-                <select id="w-period" onchange="toggleExamSelect(); loadGradesLocal();"><option value="الفصل الاول">الفصل الاول</option><option value="نصف السنة">نصف السنة</option><option value="الفصل الثاني">الفصل الثاني</option></select>
-                <select id="w-exam" onchange="loadGradesLocal();"><option value="الشهر الاول">الشهر الاول</option><option value="الشهر الثاني">الشهر الثاني</option><option value="الشهر الثالث">الشهر الثالث</option></select>
+                <select id="w-period" onchange="toggleExamSelect(); handleGradePeriodChange();"><option value="الفصل الاول">الفصل الاول</option><option value="نصف السنة">نصف السنة</option><option value="الفصل الثاني">الفصل الثاني</option></select>
+                <select id="w-exam" onchange="handleGradePeriodChange();"><option value="الشهر الاول">الشهر الاول</option><option value="الشهر الثاني">الشهر الثاني</option><option value="الشهر الثالث">الشهر الثالث</option></select>
             </div>
         </div>
         <div id="student-list" style="margin-bottom:100px;"></div>
@@ -778,6 +781,56 @@
     let db = JSON.parse(localStorage.getItem('nukba_db')) || [];
     let currentMode = '';
 
+    function isFirstMonthFrozen() {
+        return currentMode === 'grades' &&
+               document.getElementById('w-period').value === 'الفصل الاول' &&
+               document.getElementById('w-exam').value === 'الشهر الاول';
+    }
+
+    function notifyPaperGradesRequired() {
+        alert("قدم الدرجات ورقيا الى ادارة المدرسة");
+    }
+
+    function handleGradePeriodChange() {
+        loadGradesLocal();
+        applyFirstMonthFreezeState();
+    }
+
+    function applyFirstMonthFreezeState() {
+        if (currentMode !== 'grades') return;
+        const frozen = isFirstMonthFrozen();
+        document.querySelectorAll('#student-list .student-row').forEach(row => {
+            row.classList.toggle('frozen-grade-row', frozen);
+            const input = row.querySelector('.grade-input');
+            const quickBtns = row.querySelectorAll('.quick-btn');
+            if (input) {
+                input.readOnly = frozen;
+                input.classList.toggle('frozen-grade-input', frozen);
+                input.onmousedown = (e) => {
+                    if (isFirstMonthFrozen()) {
+                        e.preventDefault();
+                        notifyPaperGradesRequired();
+                    }
+                };
+                input.onclick = (e) => {
+                    if (isFirstMonthFrozen()) {
+                        e.preventDefault();
+                        notifyPaperGradesRequired();
+                    }
+                };
+                input.onkeydown = (e) => {
+                    if (isFirstMonthFrozen()) {
+                        e.preventDefault();
+                        notifyPaperGradesRequired();
+                    }
+                };
+            }
+            quickBtns.forEach(btn => {
+                btn.classList.toggle('frozen-quick-btn', frozen);
+            });
+        });
+    }
+
     window.onload = () => {
         checkSyncTimer();
         const lastSync = localStorage.getItem('nukba_sync_time');
@@ -1282,7 +1335,10 @@
                 toggleExamSelect(); 
             }
             renderStudents();
-            if(currentMode === 'grades') loadGradesLocal();
+            if(currentMode === 'grades') {
+                loadGradesLocal();
+                applyFirstMonthFreezeState();
+            }
         }
     }
 
@@ -1300,10 +1356,24 @@
         document.getElementById('main-save-btn').style.display = 'block';
     }
 
-    function setGrade(btn, val) { const input = btn.parentElement.querySelector('input'); input.value = val; input.style.color = (val === 'غائب') ? 'var(--danger)' : 'var(--warning)'; saveGradesLocal(); }
+    function setGrade(btn, val) {
+        if (isFirstMonthFrozen()) {
+            notifyPaperGradesRequired();
+            return;
+        }
+        const input = btn.parentElement.querySelector('input');
+        input.value = val;
+        input.style.color = (val === 'غائب') ? 'var(--danger)' : 'var(--warning)';
+        saveGradesLocal();
+    }
 
     function saveGradesLocal() {
         if(currentMode !== 'grades') return;
+        if(isFirstMonthFrozen()) {
+            loadGradesLocal();
+            applyFirstMonthFreezeState();
+            return;
+        }
         const key = `grades_${document.getElementById('w-stage').value}_${document.getElementById('w-dept').value}_${document.getElementById('w-class').value}_${document.getElementById('w-sub').value}_${document.getElementById('w-period').value}_${document.getElementById('w-exam').value}`;
         const data = {};
         document.querySelectorAll('.student-row').forEach(r => { const val = r.querySelector('input').value; if(val) data[r.getAttribute('data-id')] = val; });
@@ -1325,6 +1395,10 @@
     function toggleAt(b) { const isP = b.innerText === 'حاضر'; b.innerText = isP ? 'غائب' : 'حاضر'; b.style.background = isP ? 'var(--danger)' : 'var(--success)'; }
 
     async function initiateUpload() {
+        if(isFirstMonthFrozen()) {
+            notifyPaperGradesRequired();
+            return;
+        }
         const prof = JSON.parse(localStorage.getItem('nukba_prof')), pVal = document.getElementById('w-period').value, eVal = document.getElementById('w-exam').value, stage = document.getElementById('w-stage').value, dept = document.getElementById('w-dept').value, cls = document.getElementById('w-class').value, sub = document.getElementById('w-sub').value;
         const mergedPeriod = (pVal === "نصف السنة") ? "نصف السنة" : `${pVal} - ${eVal}`;
         let dataRows = [];
