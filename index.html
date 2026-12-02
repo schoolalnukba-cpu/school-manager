@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
@@ -1313,10 +1313,12 @@
     function loadGradesLocal() {
         if(currentMode !== 'grades') return;
         const key = `grades_${document.getElementById('w-stage').value}_${document.getElementById('w-dept').value}_${document.getElementById('w-class').value}_${document.getElementById('w-sub').value}_${document.getElementById('w-period').value}_${document.getElementById('w-exam').value}`;
-        const saved = JSON.parse(localStorage.getItem(key));
-        if(saved) document.querySelectorAll('.student-row').forEach(r => { 
+        const saved = JSON.parse(localStorage.getItem(key)) || {};
+        document.querySelectorAll('.student-row').forEach(r => { 
+            const i = r.querySelector('input');
             const val = saved[r.getAttribute('data-id')]; 
-            if(val) { const i = r.querySelector('input'); i.value = val; i.style.color = (val==='غائب'?'var(--danger)':val==='مؤجل'?'var(--warning)':'black'); } 
+            if(val) { i.value = val; i.style.color = (val==='غائب'?'var(--danger)':val==='مؤجل'?'var(--warning)':'black'); } 
+            else { i.value = ''; i.style.color = 'black'; }
         });
     }
 
